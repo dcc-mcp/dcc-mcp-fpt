@@ -41,7 +41,7 @@ permission policy before execution begins.
 
 ## After Failure
 
-- A failure stops the sequence and returns `BATCH_ERROR`; earlier items may
-  already have succeeded. Inspect the affected entities before retrying.
+- If an item fails, execution stops and returns `BATCH_ERROR`; earlier items
+  may already have succeeded. Inspect the affected entities before retrying.
 - Verify credentials via `shotgrid-discovery__check_connection`.
 - Delete requests require `admin` permission for the target project.
