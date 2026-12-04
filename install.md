@@ -7,7 +7,7 @@ binary owns bounded ShotGrid API commands.
 ## Requirements
 
 - Python 3.8 or newer.
-- `dcc-mcp-core` 0.19.45 or newer and below 1.0.
+- `dcc-mcp-core` 0.22.2 or newer and below 1.0.
 - Network access to the operator's Autodesk Flow Production Tracking endpoint.
 - One operator-owned authentication mode: an `fpt` profile, script user,
   user/password, or session token.

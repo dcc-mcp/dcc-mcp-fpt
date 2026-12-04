@@ -597,7 +597,7 @@ The smoke creates a temporary entity, updates it, and retires it on cleanup.
 ## Requirements
 
 - Python 3.8+
-- [dcc-mcp-core](https://github.com/dcc-mcp/dcc-mcp-core) >= 0.18.2,<1.0.0
+- [dcc-mcp-core](https://github.com/dcc-mcp/dcc-mcp-core) >= 0.22.2,<1.0.0
 - The pinned [`fpt`](https://github.com/dcc-mcp/fpt-cli) 0.2.25 release is downloaded on first use; set `DCC_MCP_FPT_CLI_PATH` only to override it.
 
 ## License

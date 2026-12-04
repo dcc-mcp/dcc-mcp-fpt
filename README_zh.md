@@ -447,7 +447,7 @@ just live-crud-smoke
 ## 依赖
 
 - Python 3.8+
-- [dcc-mcp-core](https://github.com/dcc-mcp/dcc-mcp-core) >= 0.18.2,<1.0.0
+- [dcc-mcp-core](https://github.com/dcc-mcp/dcc-mcp-core) >= 0.22.2,<1.0.0
 - 固定的 [`fpt`](https://github.com/dcc-mcp/fpt-cli) 0.2.25 会在首次使用时下载；仅在需要覆盖时设置 `DCC_MCP_FPT_CLI_PATH`。
 
 ## 许可证
