@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.11](https://github.com/dcc-mcp/dcc-mcp-fpt/compare/v0.1.10...v0.1.11) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** keep legacy Python jobs on supported Ubuntu ([ceee726](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/ceee726516c0dc119e8d93dd6cff028ac5ca0cd5))
+* **ci:** keep legacy Python jobs on supported Ubuntu ([23d83ed](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/23d83edba31047ed90960f6323678c03c9dca139))
+* raise DCC-MCP Core baseline to 0.22.2 ([67baee4](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/67baee4451f6c8b99420219d2899e9c8f0750556))
+* raise DCC-MCP Core baseline to 0.22.2 ([4aa9bdd](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/4aa9bdd35c683ef7d86945b95f5fc2fd341ab406))
+
+
+### Documentation
+
+* align documented Core floor with runtime baseline ([26e83b4](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/26e83b4cb20dc0cff6e3e43f4190b76b144761dc))
+* refresh FPT agent CLI guidance ([d54fe3f](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/d54fe3f52d04c7d0efcfbac79e752ab5418b5f14))
+* refresh the generated DCC-MCP host matrix pointer ([6afaa85](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/6afaa85a7b18452df4123c5f531704b881d6ed34))
+* refresh the generated DCC-MCP host matrix pointer ([82db479](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/82db4797005ff87ace92a3c52ac62db6a70d9949))
+* refresh the generated DCC-MCP host matrix pointer ([#36](https://github.com/dcc-mcp/dcc-mcp-fpt/issues/36)) ([1238c0b](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/1238c0b5e9a56410b0ae0bff4926251bddf66e4e))
+* refresh the generated DCC-MCP host matrix pointer ([#42](https://github.com/dcc-mcp/dcc-mcp-fpt/issues/42)) ([74af94d](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/74af94da9622427374f1d0f5bbd27b89bcf8960e))
+
 ## [0.1.10](https://github.com/dcc-mcp/dcc-mcp-fpt/compare/v0.1.9...v0.1.10) (2026-10-12)
 
 
