@@ -1,0 +1,31 @@
+{
+  "product": "DCC Buddy",
+  "host": "shotgrid",
+  "source": "dcc-mcp/artwork",
+  "revision": "93d5f7b55ddb6877c1e3857d3e64252e6b17d667",
+  "version": "0.2.0-rc.1",
+  "manifest": "studio/adapters/manifest.json",
+  "manifestSha256": "29e3a18cd433cdf2c53e8a2fc39cbd134d61b2cbda1989c59490e35a804f4e74",
+  "assets": [
+    {
+      "path": "docs/assets/dcc-mcp-shotgrid.svg",
+      "source": "studio/adapters/shotgrid/lockup-light.svg",
+      "sha256": "4dcfaf90f712cd14b9f174db728858fd74350bc9b967c136ad81795922f1295a"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-shotgrid-dark.svg",
+      "source": "studio/adapters/shotgrid/lockup-dark.svg",
+      "sha256": "93731bc23d50600e3fb4bf49ac1e3fbacb4ef87365124a729eb3d53bd56e534e"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-shotgrid-icon.svg",
+      "source": "studio/adapters/shotgrid/icon-light.svg",
+      "sha256": "cc025bb06d55fc3f5e17161de0e01cd20ddaf86b730be265f52c779d9bd748f5"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-shotgrid-icon-dark.svg",
+      "source": "studio/adapters/shotgrid/icon-dark.svg",
+      "sha256": "a81003d06461c1f03d8768ade17ab4b4af58a3a4c351403e0a63c9b52e811ff6"
+    }
+  ]
+}
