@@ -1,18 +1,21 @@
-# dcc-mcp-fpt
+# DCC Buddy for Flow Production Tracking
 
 <p align="center">
-  <img src="docs/assets/dcc-mcp-shotgrid.svg" alt="DCC-MCP · SHOTGRID" width="600">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-shotgrid-dark.svg">
+    <img src="docs/assets/dcc-mcp-shotgrid.svg" alt="DCC Buddy for Flow Production Tracking" width="600">
+  </picture>
 </p>
 
 <!-- dcc-mcp-coverage-pointer:start -->
 <!-- Generated from dcc-mcp-catalog.yml by scripts/generate_adapter_pointer.py in dcc-mcp/dcc-mcp-core. Do not edit by hand. -->
-## Part of the DCC-MCP host matrix
+## Part of the DCC Buddy host matrix
 
-**dcc-mcp-fpt** — Autodesk Flow Production Tracking adapter for DCC-MCP.
+**dcc-mcp-fpt** — Autodesk Flow Production Tracking adapter for DCC Buddy.
 
-It is one of **49 host adapters** in the DCC-MCP catalog. Every adapter speaks the same
-MCP protocol and builds on the same core runtime contract; each one exposes the tools
-its own host needs on top of that.
+It is one of **49 host adapters** in the DCC Buddy catalog. Every adapter speaks the
+same MCP protocol and builds on the same core runtime contract; each one exposes the
+tools its own host needs on top of that.
 
 - [All host adapters and install metadata](https://dcc-mcp.github.io/ecosystem)
 - [Host matrix on the core README](https://github.com/dcc-mcp/dcc-mcp-core#readme)
@@ -71,7 +74,7 @@ calls are not included in gateway statistics. Pass the bounded evidence to
 the `review_skill_improvement` prompt from `dcc-mcp-skills-creator`.
 
 
-**ShotGrid (Flow Production Tracking) adapter for the DCC-MCP ecosystem.**
+**ShotGrid (Flow Production Tracking) adapter for the DCC Buddy ecosystem.**
 
 [![CI](https://github.com/dcc-mcp/dcc-mcp-fpt/actions/workflows/ci.yml/badge.svg)](https://github.com/dcc-mcp/dcc-mcp-fpt/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

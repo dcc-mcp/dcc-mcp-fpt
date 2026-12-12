@@ -1,6 +1,13 @@
-# dcc-mcp-fpt
+# DCC Buddy for Flow Production Tracking
 
-**ShotGrid (Flow Production Tracking) 的 DCC-MCP 生态系统适配器。**
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-shotgrid-dark.svg">
+    <img src="docs/assets/dcc-mcp-shotgrid.svg" alt="DCC Buddy for Flow Production Tracking" width="600">
+  </picture>
+</p>
+
+**ShotGrid (Flow Production Tracking) 的 DCC Buddy 生态系统适配器。**
 
 [![CI](https://github.com/dcc-mcp/dcc-mcp-fpt/actions/workflows/ci.yml/badge.svg)](https://github.com/dcc-mcp/dcc-mcp-fpt/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

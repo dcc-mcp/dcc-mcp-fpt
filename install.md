@@ -1,5 +1,10 @@
 # Install dcc-mcp-fpt
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-shotgrid-icon-dark.svg">
+  <img align="right" src="docs/assets/dcc-buddy-shotgrid-icon.svg" width="32" height="32" alt="">
+</picture>
+
 This adapter is a standalone service. It does not install anything into a DCC
 application. The Python wheel owns the MCP server; a version-pinned `fpt`
 binary owns bounded ShotGrid API commands.
