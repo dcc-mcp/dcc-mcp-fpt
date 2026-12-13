@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dcc-mcp-fpt"
-version = "0.1.11"
+version = "0.1.12"
 description = "DCC Buddy for Flow Production Tracking — Access ShotGrid production data through MCP"
 authors = [
     { name = "Long Hao", email = "hal.long@outlook.com" },

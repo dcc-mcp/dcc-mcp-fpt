@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.12](https://github.com/dcc-mcp/dcc-mcp-fpt/compare/v0.1.11...v0.1.12) (2026-12-12)
+
+
+### Features
+
+* refresh DCC Buddy branding for Flow Production Tracking ([8ea0457](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/8ea045722375347c204d1800305fa78775397faa))
+* refresh DCC Buddy branding for Flow Production Tracking ([5decab3](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/5decab35240c1375981bbeb543b2b1b8bde0784e))
+
 ## [0.1.11](https://github.com/dcc-mcp/dcc-mcp-fpt/compare/v0.1.10...v0.1.11) (2026-12-05)
 
 
