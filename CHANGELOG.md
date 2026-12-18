@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.13](https://github.com/dcc-mcp/dcc-mcp-fpt/compare/v0.1.12...v0.1.13) (2026-12-18)
+
+
+### Documentation
+
+* clarify sequential batch behavior ([839cc4e](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/839cc4ee8b60fe7d8fb7acae8d8b4a646d038022))
+
 ## [0.1.12](https://github.com/dcc-mcp/dcc-mcp-fpt/compare/v0.1.11...v0.1.12) (2026-12-12)
 
 
