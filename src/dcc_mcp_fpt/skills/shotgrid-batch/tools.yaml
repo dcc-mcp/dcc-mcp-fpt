@@ -1,6 +1,6 @@
 tools:
   - name: batch_operations
-    description: "Execute multiple create, update, or delete operations in a single ShotGrid API call."
+    description: "Execute create, update, or delete operations in order; a failure can leave earlier items applied."
     source_file: scripts/batch_operations.py
     input_schema:
       type: object
