@@ -16,7 +16,10 @@ from dcc_mcp_fpt.fpt_response import is_failure_response
 SCHEMA_VERSION = 1
 EXIT_OK = 0
 EXIT_PREFLIGHT = 10
+EXIT_ACQUIRE = 20
+EXIT_INSTALL = 30
 EXIT_VERIFY = 40
+EXIT_REQUIRES_RESTART = 50
 MIN_CORE_VERSION = "0.22.2"
 
 _CREDENTIAL_ENV_NAMES = {
@@ -53,7 +56,11 @@ _CREDENTIAL_ENV_NAMES = {
 
 
 def diagnose(operation: str) -> Tuple[Dict[str, Any], int]:
-    """Inspect prerequisites and prove connectivity without exposing secrets."""
+    """Inspect prerequisites and prove connectivity without exposing secrets.
+
+    ``doctor`` and ``status`` are strictly read-only. ``verify`` may populate or
+    repair only the immutable pinned ``fpt`` cache.
+    """
     payload = _base_payload(operation)
     local_fpt = inspect_fpt_cli()
     if operation == "verify" and local_fpt["provenance"] == "pinned_cache" and not local_fpt["checksum_verified"]:

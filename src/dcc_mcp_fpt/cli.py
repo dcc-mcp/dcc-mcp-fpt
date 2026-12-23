@@ -44,7 +44,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "mode",
         nargs="?",
         default="http",
-        choices=("http", "stdio", "asgi", "doctor", "verify"),
+        choices=("http", "stdio", "asgi", "doctor", "verify", "status"),
         help="Transport mode (default: http)",
     )
 
@@ -162,7 +162,7 @@ def main(argv: Optional[list] = None) -> None:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
 
-    if args.mode in {"doctor", "verify"}:
+    if args.mode in {"doctor", "verify", "status"}:
         payload, exit_code = diagnose(args.mode)
         if args.json:
             print(json.dumps(payload, sort_keys=True))

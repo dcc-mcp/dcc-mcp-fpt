@@ -16,7 +16,15 @@ from pathlib import Path
 import pytest
 
 from dcc_mcp_fpt import fpt_cli
-from dcc_mcp_fpt.diagnostics import diagnose
+from dcc_mcp_fpt.diagnostics import (
+    EXIT_ACQUIRE,
+    EXIT_INSTALL,
+    EXIT_OK,
+    EXIT_PREFLIGHT,
+    EXIT_REQUIRES_RESTART,
+    EXIT_VERIFY,
+    diagnose,
+)
 
 ROOT = Path(__file__).parents[1]
 FPT_VERSION = "0.2.25"
@@ -359,6 +367,75 @@ def test_verify_drops_stale_fpt_credentials_before_mapping_the_selected_mode(
         assert "FPT_SESSION_TOKEN" not in environment
         assert environment["FPT_SCRIPT_NAME"] == "example-script"
         assert environment["FPT_SCRIPT_KEY"] == "selected-secret"
+
+
+def test_status_is_read_only_and_returns_the_sop_schema(tmp_path: Path) -> None:
+    archive, executable = _platform_asset()
+    cache_root = tmp_path / "cache"
+    binary = cache_root / "dcc-mcp-fpt" / "fpt" / FPT_VERSION / archive / executable
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"tampered executable")
+    binary.with_name(binary.name + ".sha256").write_text("0" * 64, encoding="ascii")
+
+    env = os.environ.copy()
+    env.update(
+        {
+            "PYTHONPATH": str(ROOT / "src"),
+            "LOCALAPPDATA": str(cache_root),
+            "XDG_CACHE_HOME": str(cache_root),
+            "SHOTGRID_URL": "https://example.shotgrid.autodesk.com",
+            "SHOTGRID_FPT_PROFILE": "example-profile",
+        }
+    )
+    env.pop("DCC_MCP_FPT_CLI_PATH", None)
+    digest_before = binary.with_name(binary.name + ".sha256").read_text(encoding="ascii")
+
+    completed = subprocess.run(
+        [sys.executable, "-m", "dcc_mcp_fpt", "status", "--json"],
+        cwd=ROOT,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert completed.returncode == 10
+    payload = json.loads(completed.stdout)
+    assert payload["operation"] == "status"
+    assert payload["status"] == "failed"
+    assert payload["directly_usable"] is False
+    assert payload["failure_stage"] == "fpt_checksum"
+    assert payload["receipt_path"] is None
+    assert payload["next_steps"][0]["command"] == ["dcc-mcp-fpt", "verify", "--json"]
+    assert binary.with_name(binary.name + ".sha256").read_text(encoding="ascii") == digest_before
+
+
+def test_install_sop_exit_codes_and_runbook_contract() -> None:
+    assert (EXIT_OK, EXIT_PREFLIGHT, EXIT_ACQUIRE, EXIT_INSTALL, EXIT_VERIFY, EXIT_REQUIRES_RESTART) == (
+        0,
+        10,
+        20,
+        30,
+        40,
+        50,
+    )
+
+    runbook = (ROOT / "install.md").read_text(encoding="utf-8")
+    assert "<!-- install-sop-version: 1 -->" in runbook
+    for heading in (
+        "## Requirements",
+        "## Supported versions",
+        "## Agent quick path",
+        "## Manual path",
+        "## Verify",
+        "## Upgrade",
+        "## Uninstall",
+        "## Troubleshooting",
+    ):
+        assert heading in runbook
+    for command in ("dcc-mcp-fpt doctor --json", "dcc-mcp-fpt status --json", "dcc-mcp-fpt verify --json"):
+        assert command in runbook
+    assert "https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-fpt/main/install.md" in runbook
 
 
 def _platform_asset() -> tuple[str, str]:
