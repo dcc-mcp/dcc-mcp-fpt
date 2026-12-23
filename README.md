@@ -103,8 +103,8 @@ typed, progressively-loaded MCP tools built on [dcc-mcp-core](https://github.com
 
 ## Quick Start
 
-For the agent-first wheel, doctor/verify, cache, upgrade, uninstall, and
-troubleshooting contract, see [install.md](install.md).
+For the agent-first wheel, `doctor`/`status`/`verify`, cache, upgrade, uninstall,
+and troubleshooting contract, see [install.md](install.md).
 
 ### Install
 
@@ -146,6 +146,7 @@ Inspect without modifying the cache, then verify usable connectivity:
 
 ```bash
 dcc-mcp-fpt doctor --json
+dcc-mcp-fpt status --json
 dcc-mcp-fpt verify --json
 ```
 

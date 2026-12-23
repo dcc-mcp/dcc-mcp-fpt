@@ -16,7 +16,16 @@ from pathlib import Path
 import pytest
 
 from dcc_mcp_fpt import fpt_cli
-from dcc_mcp_fpt.diagnostics import diagnose
+from dcc_mcp_fpt.access import PermissionLevel, ShotGridAccessPolicy
+from dcc_mcp_fpt.diagnostics import (
+    EXIT_ACQUIRE,
+    EXIT_INSTALL,
+    EXIT_OK,
+    EXIT_PREFLIGHT,
+    EXIT_REQUIRES_RESTART,
+    EXIT_VERIFY,
+    diagnose,
+)
 
 ROOT = Path(__file__).parents[1]
 FPT_VERSION = "0.2.25"
@@ -359,6 +368,233 @@ def test_verify_drops_stale_fpt_credentials_before_mapping_the_selected_mode(
         assert "FPT_SESSION_TOKEN" not in environment
         assert environment["FPT_SCRIPT_NAME"] == "example-script"
         assert environment["FPT_SCRIPT_KEY"] == "selected-secret"
+
+
+def test_status_is_read_only_and_returns_the_sop_schema(tmp_path: Path) -> None:
+    archive, executable = _platform_asset()
+    cache_root = tmp_path / "cache"
+    binary = cache_root / "dcc-mcp-fpt" / "fpt" / FPT_VERSION / archive / executable
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"tampered executable")
+    binary.with_name(binary.name + ".sha256").write_text("0" * 64, encoding="ascii")
+
+    env = os.environ.copy()
+    env.update(
+        {
+            "PYTHONPATH": str(ROOT / "src"),
+            "LOCALAPPDATA": str(cache_root),
+            "XDG_CACHE_HOME": str(cache_root),
+            "SHOTGRID_URL": "https://example.shotgrid.autodesk.com",
+            "SHOTGRID_FPT_PROFILE": "example-profile",
+        }
+    )
+    env.pop("DCC_MCP_FPT_CLI_PATH", None)
+    digest_before = binary.with_name(binary.name + ".sha256").read_text(encoding="ascii")
+
+    completed = subprocess.run(
+        [sys.executable, "-m", "dcc_mcp_fpt", "status", "--json"],
+        cwd=ROOT,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert completed.returncode == 10
+    payload = json.loads(completed.stdout)
+    assert payload["operation"] == "status"
+    assert payload["status"] == "failed"
+    assert payload["directly_usable"] is False
+    assert payload["failure_stage"] == "fpt_checksum"
+    assert payload["receipt_path"] is None
+    assert payload["next_steps"][0]["command"] == ["dcc-mcp-fpt", "verify", "--json"]
+    assert binary.with_name(binary.name + ".sha256").read_text(encoding="ascii") == digest_before
+
+
+@pytest.mark.parametrize("operation", ["doctor", "status"])
+def test_read_only_verbs_never_launch_fpt_with_a_valid_pinned_cache(
+    tmp_path: Path,
+    monkeypatch,
+    operation: str,
+) -> None:
+    archive, executable = _platform_asset()
+    cache_root = tmp_path / "cache"
+    binary = cache_root / "dcc-mcp-fpt" / "fpt" / FPT_VERSION / archive / executable
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"verified executable")
+    binary.with_name(binary.name + ".sha256").write_text(
+        hashlib.sha256(b"verified executable").hexdigest(),
+        encoding="ascii",
+    )
+
+    monkeypatch.delenv("DCC_MCP_FPT_CLI_PATH", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(cache_root))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache_root))
+    monkeypatch.setenv("SHOTGRID_URL", "https://example.shotgrid.autodesk.com")
+    monkeypatch.setenv("SHOTGRID_FPT_PROFILE", "example-profile")
+    monkeypatch.setenv("SHOTGRID_PERMISSION_LEVEL", "read")
+    monkeypatch.setattr(
+        "dcc_mcp_fpt.diagnostics.subprocess.run", lambda *_args, **_kwargs: pytest.fail("subprocess launched")
+    )
+
+    payload, exit_code = diagnose(operation)
+
+    assert exit_code == 0
+    assert payload["operation"] == operation
+    assert payload["status"] == "ok"
+    assert payload["outcome"] == "preflight_passed"
+    assert payload["directly_usable"] is False
+    assert payload["verify"] == {"directly_usable": False, "failure_stage": None, "failure_reason": None}
+    assert payload["failure_stage"] is None
+    assert payload["failure_reason"] is None
+    assert payload["requirements"]["fpt"] == {
+        "minimum_version": FPT_VERSION,
+        "expected_version": FPT_VERSION,
+        "provenance": "pinned_cache",
+        "path_configured": False,
+        "found": True,
+        "checksum_verified": True,
+        "detected_version": FPT_VERSION,
+        "compatible": True,
+    }
+    assert "connectivity" not in payload["checks"]
+    assert set(payload["checks"]) == {
+        "binary",
+        "checksum",
+        "core_version",
+        "fpt_version",
+        "configuration",
+        "permission",
+    }
+    assert payload["next_steps"] == [
+        {
+            "id": "verify_usable_state",
+            "description": "Run verify to prove authentication and endpoint connectivity.",
+            "command": ["dcc-mcp-fpt", "verify", "--json"],
+            "why": "Read-only diagnostics do not probe the live ShotGrid endpoint.",
+        }
+    ]
+
+
+def test_verify_probes_connectivity_with_a_valid_pinned_cache(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    archive, executable = _platform_asset()
+    cache_root = tmp_path / "cache"
+    binary = cache_root / "dcc-mcp-fpt" / "fpt" / FPT_VERSION / archive / executable
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"verified executable")
+    binary.with_name(binary.name + ".sha256").write_text(
+        hashlib.sha256(b"verified executable").hexdigest(),
+        encoding="ascii",
+    )
+
+    monkeypatch.delenv("DCC_MCP_FPT_CLI_PATH", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(cache_root))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache_root))
+    monkeypatch.setenv("SHOTGRID_URL", "https://example.shotgrid.autodesk.com")
+    monkeypatch.setenv("SHOTGRID_FPT_PROFILE", "example-profile")
+    monkeypatch.setenv("SHOTGRID_PERMISSION_LEVEL", "read")
+    commands = []
+
+    def run_fpt(command, **kwargs):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, '{"success":true}\n', "")
+
+    monkeypatch.setattr("dcc_mcp_fpt.diagnostics.subprocess.run", run_fpt)
+
+    payload, exit_code = diagnose("verify")
+
+    assert exit_code == 0
+    assert payload["directly_usable"] is True
+    assert payload["verify"]["directly_usable"] is True
+    assert payload["checks"]["connectivity"] == "passed"
+    assert payload["next_steps"] == []
+    assert len(commands) == 1
+    assert commands[0][1:4] == ["auth", "test", "--output"]
+
+
+@pytest.mark.parametrize("operation", ["doctor", "status"])
+def test_diagnostics_report_the_server_default_permission_ceiling(monkeypatch, operation: str) -> None:
+    monkeypatch.delenv("SHOTGRID_PERMISSION_LEVEL", raising=False)
+    monkeypatch.delenv("SHOTGRID_READ_ONLY", raising=False)
+    monkeypatch.delenv("SHOTGRID_PROJECT_PERMISSIONS", raising=False)
+
+    payload, _ = diagnose(operation)
+
+    assert payload["configuration"]["permission_level"] == "admin"
+
+
+@pytest.mark.parametrize(
+    ("env_overrides", "expected"),
+    [
+        ({"SHOTGRID_PERMISSION_LEVEL": "read"}, "read"),
+        ({"SHOTGRID_PERMISSION_LEVEL": "RO"}, "read"),
+        ({"SHOTGRID_PERMISSION_LEVEL": "write"}, "write"),
+        ({"SHOTGRID_PERMISSION_LEVEL": "admin"}, "admin"),
+        ({"SHOTGRID_READ_ONLY": "true"}, "read"),
+        ({"SHOTGRID_READ_ONLY": "1", "SHOTGRID_PERMISSION_LEVEL": "admin"}, "read"),
+    ],
+)
+def test_diagnostics_permission_matches_access_policy_from_env(monkeypatch, env_overrides, expected) -> None:
+    monkeypatch.delenv("SHOTGRID_PERMISSION_LEVEL", raising=False)
+    monkeypatch.delenv("SHOTGRID_READ_ONLY", raising=False)
+    monkeypatch.delenv("SHOTGRID_PROJECT_PERMISSIONS", raising=False)
+    for name, value in env_overrides.items():
+        monkeypatch.setenv(name, value)
+
+    policy = ShotGridAccessPolicy.from_env()
+    reported = diagnose("doctor")[0]["configuration"]["permission_level"]
+
+    assert reported == expected
+    assert reported == (PermissionLevel.READ.value if policy.read_only else policy.default_level.value)
+
+
+def test_diagnostics_reports_invalid_permission_without_using_the_default(monkeypatch) -> None:
+    monkeypatch.setenv("DCC_MCP_FPT_CLI_PATH", sys.executable)
+    monkeypatch.setenv("SHOTGRID_URL", "https://example.shotgrid.autodesk.com")
+    monkeypatch.setenv("SHOTGRID_FPT_PROFILE", "example-profile")
+    monkeypatch.setenv("SHOTGRID_PERMISSION_LEVEL", "invalid")
+
+    payload, exit_code = diagnose("doctor")
+
+    assert payload["configuration"]["permission_level"] == "invalid"
+    assert exit_code == EXIT_PREFLIGHT
+    assert payload["failure_stage"] == "permission"
+    assert payload["failure_reason"] == "invalid_permission_level"
+
+
+def test_install_sop_exit_codes_and_runbook_contract() -> None:
+    assert (EXIT_OK, EXIT_PREFLIGHT, EXIT_ACQUIRE, EXIT_INSTALL, EXIT_VERIFY, EXIT_REQUIRES_RESTART) == (
+        0,
+        10,
+        20,
+        30,
+        40,
+        50,
+    )
+
+    runbook = (ROOT / "install.md").read_text(encoding="utf-8")
+    assert "<!-- install-sop-version: 1 -->" in runbook
+    for heading in (
+        "## Requirements",
+        "## Supported versions",
+        "## Agent quick path",
+        "## Manual path",
+        "## Verify",
+        "## Upgrade",
+        "## Uninstall",
+        "## Troubleshooting",
+    ):
+        assert heading in runbook
+    for command in ("dcc-mcp-fpt doctor --json", "dcc-mcp-fpt status --json", "dcc-mcp-fpt verify --json"):
+        assert command in runbook
+    assert "<target-python> -m dcc_mcp_fpt doctor --json" in runbook
+    assert "<target-python> -m dcc_mcp_fpt status --json" in runbook
+    assert (
+        "https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-fpt/39174590c788234cba21bd982a71d11f42955444/install.md"
+    ) in runbook
 
 
 def _platform_asset() -> tuple[str, str]:
