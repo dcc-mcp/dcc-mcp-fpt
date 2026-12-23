@@ -29,7 +29,9 @@ binary owns bounded ShotGrid API commands.
   credential store for the selected authentication mode. No elevation is needed.
 - **Authentication:** one operator-owned mode: an `fpt` profile, script user,
   user/password, or session token.
-- **Policy:** a `SHOTGRID_PERMISSION_LEVEL` ceiling of `read`, `write`, or `admin`.
+- **Policy:** a `SHOTGRID_PERMISSION_LEVEL` ceiling of `read`, `write`, or `admin`;
+  when unset the server defaults to `admin`. Set `SHOTGRID_PERMISSION_LEVEL=read`
+  (or `SHOTGRID_READ_ONLY=true`) explicitly to restrict writes and deletes.
 
 Secrets belong in the OS credential store, a local secret manager, or process
 environment. Never put passwords, API keys, or session tokens in MCP arguments,
@@ -61,18 +63,22 @@ attempting a best-effort connection.
 Generate and review the universal Core plan, then execute the approved wheel
 plan non-interactively:
 
+Prerequisite: `dccmcp` must be on `PATH`; install it as described in the
+README "Install or update the CLI" section.
+
 ```bash
 dccmcp install --dcc-type fpt --json
 dccmcp install --dcc-type fpt --execute --json
 ```
 
 Or install the published wheel directly into the environment that will own the
-standalone service, then inspect with the read-only diagnostics:
+standalone service, then inspect with the read-only diagnostics using the same
+interpreter:
 
 ```bash
 <target-python> -m pip install "dcc-mcp-fpt<1.0.0"
-dcc-mcp-fpt doctor --json
-dcc-mcp-fpt status --json
+<target-python> -m dcc_mcp_fpt doctor --json
+<target-python> -m dcc_mcp_fpt status --json
 ```
 
 `doctor` and `status` are strictly read-only, including the pinned cache. They
@@ -95,11 +101,18 @@ check:
 dcc-mcp-fpt verify --json
 ```
 
+After configuring credentials, use the same interpreter for the usable-state
+check:
+
+```bash
+<target-python> -m dcc_mcp_fpt verify --json
+```
+
 `verify` may populate or repair only the immutable pinned `fpt` cache. It
-downloads the exact release asset and its release checksum manifest, verifies
-SHA-256 before extraction, stages the executable and digest record in the same
-directory, and atomically replaces the cache entry. It never provisions an
-explicit `DCC_MCP_FPT_CLI_PATH` override.
+downloads the exact release asset and checks its SHA-256 against the digest
+pinned in the adapter before extraction, stages the executable and its
+`<executable>.sha256` record in the same directory, and atomically replaces the
+cache entry. It never provisions an explicit `DCC_MCP_FPT_CLI_PATH` override.
 
 Stable exit codes (shared with the Core Install SOP contract):
 
@@ -137,10 +150,21 @@ export SHOTGRID_PERMISSION_LEVEL="read"
 dcc-mcp-fpt verify --json
 ```
 
-On Windows PowerShell, use `$env:NAME = "value"`. A script-user deployment can
-instead set `SHOTGRID_SCRIPT_NAME` and `SHOTGRID_SCRIPT_KEY`; user/password and
-session-token modes use the variables documented in the main README. Diagnostics
-report only whether the required values are present.
+On Windows PowerShell, use `$env:NAME = "value"` and invoke the module with the
+target interpreter (for example `python -m dcc_mcp_fpt verify --json`).
+Diagnostics and the service read `os.environ` only: editing `.env` alone does
+not load those values into either process. Export them in the shell before
+running diagnostics or service startup, or load the file explicitly:
+
+- macOS/Linux (bash/zsh): `set -a; . ./.env; set +a`
+- Windows PowerShell: `Get-Content .env | Where-Object { $_ -match '^[^#]' } | ForEach-Object { $k, $v = $_ -split '=', 2; $env:$k = $v.Trim('"') }`
+- Windows cmd.exe: `for /f "usebackq tokens=1,* delims==" %A in (".env") do set "%A=%B"`
+- Docker: `--env-file .env` loads the file into the container environment.
+
+A script-user deployment can instead set `SHOTGRID_SCRIPT_NAME` and
+`SHOTGRID_SCRIPT_KEY`; user/password and session-token modes use the variables
+documented in the main README. Diagnostics report only whether the required
+values are present.
 
 An operator-managed binary is an explicit trust boundary:
 
@@ -212,6 +236,11 @@ is reserved for `verify`; `doctor` and `status` exit `0` with
 wheel was installed through the universal Core command, `dccmcp` owns its
 install receipt.
 
+The `dcc-mcp-fpt doctor --json`, `dcc-mcp-fpt status --json`, and
+`dcc-mcp-fpt verify --json` forms used elsewhere in this runbook assume the
+`<target-python>` environment is active on `PATH`; substitute
+`<target-python> -m dcc_mcp_fpt` if it is not.
+
 `directly_usable: true` requires all of the following:
 
 1. Compatible Core and `fpt` versions.
@@ -246,7 +275,7 @@ dcc-mcp-fpt verify --json
 ```
 
 An adapter release changes `FPT_VERSION` only alongside reviewed asset names and
-the immutable release checksum manifest. A new pin uses a new version directory;
+their pinned SHA-256 digests. A new pin uses a new version directory;
 it never overwrites the previous version with a mutable CDN or "latest" URL.
 After successful verification, old version directories may be removed manually.
 
@@ -298,7 +327,9 @@ printing secrets:
   check the `configuration` presence booleans and follow the `configure_shotgrid`
   `file_edit` next step.
 - Set `SHOTGRID_PERMISSION_LEVEL` to `read`, `write`, or `admin`; begin with
-  `read`. A permission hint may reduce this ceiling but cannot elevate it.
+  `read`. If unset, the server defaults to `admin`; to block mutations regardless
+  of level, also set `SHOTGRID_READ_ONLY=true`. A permission hint may reduce this
+  ceiling but cannot elevate it.
 
 ### Exit 40: authentication or connectivity failed
 
@@ -316,9 +347,15 @@ prove schema, exit codes, checksum/cache integrity, and secret redaction.
 ## Catalog handoff
 
 `install.md` is the canonical runbook and declares
-`<!-- install-sop-version: 1 -->` in its header. The Core catalog pins
-`instructions_url` to the raw `install.md` at the resolved release commit:
+`<!-- install-sop-version: 1 -->` in its header. The Core catalog
+(`dcc-mcp/dcc-mcp-core`, `dcc-mcp-catalog.yml`) currently pins the `0.1.9`
+entry's `instructions_url` to the raw `install.md` at commit
+`39174590c788234cba21bd982a71d11f42955444`, which does **not** declare
+Install SOP v1:
 
 ```text
-https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-fpt/main/install.md
+https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-fpt/39174590c788234cba21bd982a71d11f42955444/install.md
 ```
+
+Updating that catalog entry to a release commit containing this runbook is owned
+by the Core repository and is not claimed by this adapter change.

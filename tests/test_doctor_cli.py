@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from dcc_mcp_fpt import fpt_cli
+from dcc_mcp_fpt.access import PermissionLevel, ShotGridAccessPolicy
 from dcc_mcp_fpt.diagnostics import (
     EXIT_ACQUIRE,
     EXIT_INSTALL,
@@ -514,6 +515,56 @@ def test_verify_probes_connectivity_with_a_valid_pinned_cache(
     assert commands[0][1:4] == ["auth", "test", "--output"]
 
 
+@pytest.mark.parametrize("operation", ["doctor", "status"])
+def test_diagnostics_report_the_server_default_permission_ceiling(monkeypatch, operation: str) -> None:
+    monkeypatch.delenv("SHOTGRID_PERMISSION_LEVEL", raising=False)
+    monkeypatch.delenv("SHOTGRID_READ_ONLY", raising=False)
+    monkeypatch.delenv("SHOTGRID_PROJECT_PERMISSIONS", raising=False)
+
+    payload, _ = diagnose(operation)
+
+    assert payload["configuration"]["permission_level"] == "admin"
+
+
+@pytest.mark.parametrize(
+    ("env_overrides", "expected"),
+    [
+        ({"SHOTGRID_PERMISSION_LEVEL": "read"}, "read"),
+        ({"SHOTGRID_PERMISSION_LEVEL": "RO"}, "read"),
+        ({"SHOTGRID_PERMISSION_LEVEL": "write"}, "write"),
+        ({"SHOTGRID_PERMISSION_LEVEL": "admin"}, "admin"),
+        ({"SHOTGRID_READ_ONLY": "true"}, "read"),
+        ({"SHOTGRID_READ_ONLY": "1", "SHOTGRID_PERMISSION_LEVEL": "admin"}, "read"),
+    ],
+)
+def test_diagnostics_permission_matches_access_policy_from_env(monkeypatch, env_overrides, expected) -> None:
+    monkeypatch.delenv("SHOTGRID_PERMISSION_LEVEL", raising=False)
+    monkeypatch.delenv("SHOTGRID_READ_ONLY", raising=False)
+    monkeypatch.delenv("SHOTGRID_PROJECT_PERMISSIONS", raising=False)
+    for name, value in env_overrides.items():
+        monkeypatch.setenv(name, value)
+
+    policy = ShotGridAccessPolicy.from_env()
+    reported = diagnose("doctor")[0]["configuration"]["permission_level"]
+
+    assert reported == expected
+    assert reported == (PermissionLevel.READ.value if policy.read_only else policy.default_level.value)
+
+
+def test_diagnostics_reports_invalid_permission_without_using_the_default(monkeypatch) -> None:
+    monkeypatch.setenv("DCC_MCP_FPT_CLI_PATH", sys.executable)
+    monkeypatch.setenv("SHOTGRID_URL", "https://example.shotgrid.autodesk.com")
+    monkeypatch.setenv("SHOTGRID_FPT_PROFILE", "example-profile")
+    monkeypatch.setenv("SHOTGRID_PERMISSION_LEVEL", "invalid")
+
+    payload, exit_code = diagnose("doctor")
+
+    assert payload["configuration"]["permission_level"] == "invalid"
+    assert exit_code == EXIT_PREFLIGHT
+    assert payload["failure_stage"] == "permission"
+    assert payload["failure_reason"] == "invalid_permission_level"
+
+
 def test_install_sop_exit_codes_and_runbook_contract() -> None:
     assert (EXIT_OK, EXIT_PREFLIGHT, EXIT_ACQUIRE, EXIT_INSTALL, EXIT_VERIFY, EXIT_REQUIRES_RESTART) == (
         0,
@@ -539,7 +590,11 @@ def test_install_sop_exit_codes_and_runbook_contract() -> None:
         assert heading in runbook
     for command in ("dcc-mcp-fpt doctor --json", "dcc-mcp-fpt status --json", "dcc-mcp-fpt verify --json"):
         assert command in runbook
-    assert "https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-fpt/main/install.md" in runbook
+    assert "<target-python> -m dcc_mcp_fpt doctor --json" in runbook
+    assert "<target-python> -m dcc_mcp_fpt status --json" in runbook
+    assert (
+        "https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-fpt/39174590c788234cba21bd982a71d11f42955444/install.md"
+    ) in runbook
 
 
 def _platform_asset() -> tuple[str, str]:

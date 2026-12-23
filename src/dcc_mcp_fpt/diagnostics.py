@@ -10,6 +10,7 @@ from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Dict, Optional, Tuple
 
 from dcc_mcp_fpt import __version__
+from dcc_mcp_fpt.access import PermissionLevel, ShotGridAccessPolicy
 from dcc_mcp_fpt.fpt_cli import FPT_VERSION, inspect_fpt_cli, resolve_fpt_cli
 from dcc_mcp_fpt.fpt_response import is_failure_response
 
@@ -306,12 +307,22 @@ def _configuration_summary() -> Dict[str, Any]:
         "session_token": ("SHOTGRID_SESSION_TOKEN",),
         "fpt_profile": ("SHOTGRID_FPT_PROFILE",),
     }.get(auth_mode, ())
+    # Mirror the server's startup policy so diagnostics never under-report the
+    # effective permission ceiling; read_only blocks mutations even at admin.
+    # Preserve invalid raw values for the existing preflight permission check.
+    raw_permission = os.environ.get("SHOTGRID_PERMISSION_LEVEL")
+    try:
+        policy = ShotGridAccessPolicy.from_env()
+    except ValueError:
+        permission_level = (raw_permission or "").strip().lower()
+    else:
+        permission_level = PermissionLevel.READ.value if policy.read_only else policy.default_level.value
     return {
         "endpoint_configured": bool(os.environ.get("SHOTGRID_URL")),
         "auth_mode": auth_mode,
         "credentials_configured": bool(required) and all(os.environ.get(name) for name in required),
         "profile_configured": profile,
-        "permission_level": os.environ.get("SHOTGRID_PERMISSION_LEVEL", "read").lower(),
+        "permission_level": permission_level,
         "project_configured": bool(os.environ.get("SHOTGRID_PROJECT") or os.environ.get("SHOTGRID_PROJECT_ID")),
     }
 
