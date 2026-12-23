@@ -78,8 +78,12 @@ dcc-mcp-fpt status --json
 `doctor` and `status` are strictly read-only, including the pinned cache. They
 report binary provenance, checksum state, Core and `fpt` versions,
 configuration and credential-presence booleans, the effective permission
-ceiling, `directly_usable`, and machine-executable `next_steps`, and they
-never probe the live ShotGrid endpoint.
+ceiling, and machine-executable `next_steps`. For a pinned cache entry the
+version is known from the immutable pin; only an operator-managed executable is
+checked with `fpt --version`. Neither `doctor` nor `status` ever runs
+`fpt auth test` or probes the live ShotGrid endpoint, so
+`verify.directly_usable` remains `false` with
+`outcome: "preflight_passed"` and a `verify_usable_state` next step.
 
 The result follows Install SOP schema version `1` with the required
 `schema_version`, `status`, `dcc_type`, `adapter_version`, `core_version`,
@@ -101,7 +105,7 @@ Stable exit codes (shared with the Core Install SOP contract):
 
 | Code | Meaning |
 | ---: | --- |
-| `0` | Plan or check passed; `directly_usable: true` for `status`/`verify` |
+| `0` | Plan or operation passed; `directly_usable: true` only for `verify` (`doctor`/`status` report `preflight_passed` and `directly_usable: false`) |
 | `10` | Preflight failed: platform, binary, checksum, version, configuration, or permission |
 | `20` | Reserved for artifact acquisition failure |
 | `30` | Reserved for installation failure |
@@ -197,12 +201,16 @@ dcc-mcp-fpt verify --json
 ```
 
 `status --json` performs the same bounded prerequisite checks as `doctor`
-without launching `fpt` or touching the cache. `verify --json` additionally
-proves a bounded `fpt auth test` call. Both emit `steps[]`, `next_steps[]`,
-`failure_stage`, `failure_reason`, and `verify.directly_usable`, and return
-stable exit codes. `receipt_path` is always `null` because these checks are
-read-only; when the wheel was installed through the universal Core command,
-`dccmcp` owns its install receipt.
+without launching `fpt` or touching the cache. `verify --json` proves the
+version floor for an operator-managed binary, may repair only the immutable
+pinned cache, and additionally runs a bounded `fpt auth test` call. All three
+emit `steps[]`, `next_steps[]`, `failure_stage`, `failure_reason`, and
+`verify.directly_usable`, and return stable exit codes. `directly_usable: true`
+is reserved for `verify`; `doctor` and `status` exit `0` with
+`outcome: "preflight_passed"` and a `verify_usable_state` next step.
+`receipt_path` is always `null` because these checks are read-only; when the
+wheel was installed through the universal Core command, `dccmcp` owns its
+install receipt.
 
 `directly_usable: true` requires all of the following:
 
@@ -224,9 +232,9 @@ Pinned entries use these per-user roots:
 
 The executable is accompanied by `<executable>.sha256`. A missing or mismatched
 record makes the cache unusable. `verify` re-downloads only the fixed versioned
-asset and checks the upstream `fpt-checksums.txt` entry before replacement.
-Checksum mismatch, missing manifest entry, download failure, and unsupported
-platform all fail closed; no unverified payload is executed.
+asset and checks its SHA-256 against the release digest pinned in the adapter
+before replacement. Checksum mismatch, untrusted asset, download failure, and
+unsupported platform all fail closed; no unverified payload is executed.
 
 ## Upgrade
 
@@ -283,9 +291,14 @@ versions without including local secrets.
 
 ### Exit 10: configuration or permission failed
 
-Confirm `SHOTGRID_URL` and every variable required by the selected auth mode.
-Set `SHOTGRID_PERMISSION_LEVEL` to `read`, `write`, or `admin`; begin with
-`read`. A permission hint may reduce this ceiling but cannot elevate it.
+These are the dominant local failure modes and always fail closed without
+printing secrets:
+
+- Confirm `SHOTGRID_URL` and every variable required by the selected auth mode;
+  check the `configuration` presence booleans and follow the `configure_shotgrid`
+  `file_edit` next step.
+- Set `SHOTGRID_PERMISSION_LEVEL` to `read`, `write`, or `admin`; begin with
+  `read`. A permission hint may reduce this ceiling but cannot elevate it.
 
 ### Exit 40: authentication or connectivity failed
 
@@ -295,21 +308,6 @@ Set `SHOTGRID_PERMISSION_LEVEL` to `read`, `write`, or `admin`; begin with
 - Confirm the FPT account is active and has permission for the target project.
 - Run `fpt auth test --output json` locally. Do not paste its raw output into a
   public issue if it contains endpoint, identity, or credential details.
-
-### Auth/config/endpoint triage
-
-These are the dominant real-world failures and always fail closed without
-printing secrets:
-
-- `configuration` (`exit 10`): `SHOTGRID_URL` or a required variable for the
-  selected auth mode is missing. Check `configuration` presence booleans and
-  follow the `configure_shotgrid` `file_edit` next step.
-- `permission` (`exit 10`): `SHOTGRID_PERMISSION_LEVEL` must be `read`,
-  `write`, or `admin`; start with `read`.
-- `connectivity` (`exit 40`): confirm the site URL, DNS, TLS, proxy/firewall
-  policy, and that the FPT account is active for the target project. Refresh a
-  profile with `fpt auth login --profile <name>` as the human operator, then
-  rerun `verify`.
 
 No live service verification is performed in CI because credentials and an FPT
 tenant are not available there. CI uses deterministic process-boundary fakes to

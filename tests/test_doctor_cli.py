@@ -410,6 +410,110 @@ def test_status_is_read_only_and_returns_the_sop_schema(tmp_path: Path) -> None:
     assert binary.with_name(binary.name + ".sha256").read_text(encoding="ascii") == digest_before
 
 
+@pytest.mark.parametrize("operation", ["doctor", "status"])
+def test_read_only_verbs_never_launch_fpt_with_a_valid_pinned_cache(
+    tmp_path: Path,
+    monkeypatch,
+    operation: str,
+) -> None:
+    archive, executable = _platform_asset()
+    cache_root = tmp_path / "cache"
+    binary = cache_root / "dcc-mcp-fpt" / "fpt" / FPT_VERSION / archive / executable
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"verified executable")
+    binary.with_name(binary.name + ".sha256").write_text(
+        hashlib.sha256(b"verified executable").hexdigest(),
+        encoding="ascii",
+    )
+
+    monkeypatch.delenv("DCC_MCP_FPT_CLI_PATH", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(cache_root))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache_root))
+    monkeypatch.setenv("SHOTGRID_URL", "https://example.shotgrid.autodesk.com")
+    monkeypatch.setenv("SHOTGRID_FPT_PROFILE", "example-profile")
+    monkeypatch.setenv("SHOTGRID_PERMISSION_LEVEL", "read")
+    monkeypatch.setattr(
+        "dcc_mcp_fpt.diagnostics.subprocess.run", lambda *_args, **_kwargs: pytest.fail("subprocess launched")
+    )
+
+    payload, exit_code = diagnose(operation)
+
+    assert exit_code == 0
+    assert payload["operation"] == operation
+    assert payload["status"] == "ok"
+    assert payload["outcome"] == "preflight_passed"
+    assert payload["directly_usable"] is False
+    assert payload["verify"] == {"directly_usable": False, "failure_stage": None, "failure_reason": None}
+    assert payload["failure_stage"] is None
+    assert payload["failure_reason"] is None
+    assert payload["requirements"]["fpt"] == {
+        "minimum_version": FPT_VERSION,
+        "expected_version": FPT_VERSION,
+        "provenance": "pinned_cache",
+        "path_configured": False,
+        "found": True,
+        "checksum_verified": True,
+        "detected_version": FPT_VERSION,
+        "compatible": True,
+    }
+    assert "connectivity" not in payload["checks"]
+    assert set(payload["checks"]) == {
+        "binary",
+        "checksum",
+        "core_version",
+        "fpt_version",
+        "configuration",
+        "permission",
+    }
+    assert payload["next_steps"] == [
+        {
+            "id": "verify_usable_state",
+            "description": "Run verify to prove authentication and endpoint connectivity.",
+            "command": ["dcc-mcp-fpt", "verify", "--json"],
+            "why": "Read-only diagnostics do not probe the live ShotGrid endpoint.",
+        }
+    ]
+
+
+def test_verify_probes_connectivity_with_a_valid_pinned_cache(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    archive, executable = _platform_asset()
+    cache_root = tmp_path / "cache"
+    binary = cache_root / "dcc-mcp-fpt" / "fpt" / FPT_VERSION / archive / executable
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"verified executable")
+    binary.with_name(binary.name + ".sha256").write_text(
+        hashlib.sha256(b"verified executable").hexdigest(),
+        encoding="ascii",
+    )
+
+    monkeypatch.delenv("DCC_MCP_FPT_CLI_PATH", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(cache_root))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache_root))
+    monkeypatch.setenv("SHOTGRID_URL", "https://example.shotgrid.autodesk.com")
+    monkeypatch.setenv("SHOTGRID_FPT_PROFILE", "example-profile")
+    monkeypatch.setenv("SHOTGRID_PERMISSION_LEVEL", "read")
+    commands = []
+
+    def run_fpt(command, **kwargs):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, '{"success":true}\n', "")
+
+    monkeypatch.setattr("dcc_mcp_fpt.diagnostics.subprocess.run", run_fpt)
+
+    payload, exit_code = diagnose("verify")
+
+    assert exit_code == 0
+    assert payload["directly_usable"] is True
+    assert payload["verify"]["directly_usable"] is True
+    assert payload["checks"]["connectivity"] == "passed"
+    assert payload["next_steps"] == []
+    assert len(commands) == 1
+    assert commands[0][1:4] == ["auth", "test", "--output"]
+
+
 def test_install_sop_exit_codes_and_runbook_contract() -> None:
     assert (EXIT_OK, EXIT_PREFLIGHT, EXIT_ACQUIRE, EXIT_INSTALL, EXIT_VERIFY, EXIT_REQUIRES_RESTART) == (
         0,

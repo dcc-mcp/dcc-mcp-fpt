@@ -139,18 +139,24 @@ def diagnose(operation: str) -> Tuple[Dict[str, Any], int]:
             },
         )
 
-    detected_fpt, version_error = _detect_fpt_version(local_fpt["path"])
-    fpt_requirement["detected_version"] = detected_fpt
-    fpt_requirement["compatible"] = bool(detected_fpt and _version_at_least(detected_fpt, FPT_VERSION))
-    if version_error or not fpt_requirement["compatible"]:
-        return _failure(
-            payload,
-            EXIT_PREFLIGHT,
-            "preflight_failed",
-            "fpt_version",
-            version_error or "fpt_version_below_floor",
-            _binary_next_step(),
-        )
+    # A pinned cache entry is immutable and pinned to FPT_VERSION; only an
+    # operator-managed executable needs its version read from --version.
+    if local_fpt["provenance"] == "pinned_cache":
+        fpt_requirement["detected_version"] = FPT_VERSION
+        fpt_requirement["compatible"] = True
+    else:
+        detected_fpt, version_error = _detect_fpt_version(local_fpt["path"])
+        fpt_requirement["detected_version"] = detected_fpt
+        fpt_requirement["compatible"] = bool(detected_fpt and _version_at_least(detected_fpt, FPT_VERSION))
+        if version_error or not fpt_requirement["compatible"]:
+            return _failure(
+                payload,
+                EXIT_PREFLIGHT,
+                "preflight_failed",
+                "fpt_version",
+                version_error or "fpt_version_below_floor",
+                _binary_next_step(),
+            )
 
     configuration = payload["configuration"]
     if not configuration["endpoint_configured"] or not configuration["credentials_configured"]:
@@ -172,7 +178,6 @@ def diagnose(operation: str) -> Tuple[Dict[str, Any], int]:
             _permission_next_step(),
         )
 
-    connected = _check_connectivity(local_fpt["path"])
     payload["checks"] = {
         "binary": "passed",
         "checksum": ("passed" if local_fpt["checksum_verified"] else "operator_managed"),
@@ -180,8 +185,39 @@ def diagnose(operation: str) -> Tuple[Dict[str, Any], int]:
         "fpt_version": "passed",
         "configuration": "passed",
         "permission": "passed",
-        "connectivity": "passed" if connected else "failed",
     }
+    if operation != "verify":
+        # doctor/status are strictly read-only: never launch fpt or probe the
+        # live ShotGrid endpoint, and never claim directly_usable readiness.
+        payload["steps"] = [
+            {"id": check_id, "status": check_status} for check_id, check_status in payload["checks"].items()
+        ]
+        payload.update(
+            {
+                "status": "ok",
+                "outcome": "preflight_passed",
+                "directly_usable": False,
+                "failure_stage": None,
+                "failure_reason": None,
+                "next_steps": [
+                    {
+                        "id": "verify_usable_state",
+                        "description": "Run verify to prove authentication and endpoint connectivity.",
+                        "command": ["dcc-mcp-fpt", "verify", "--json"],
+                        "why": "Read-only diagnostics do not probe the live ShotGrid endpoint.",
+                    }
+                ],
+                "verify": {
+                    "directly_usable": False,
+                    "failure_stage": None,
+                    "failure_reason": None,
+                },
+            }
+        )
+        return payload, EXIT_OK
+
+    connected = _check_connectivity(local_fpt["path"])
+    payload["checks"]["connectivity"] = "passed" if connected else "failed"
     if not connected:
         return _failure(
             payload,
