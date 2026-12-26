@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.13](https://github.com/dcc-mcp/dcc-mcp-fpt/compare/v0.1.12...v0.1.13) (2026-12-26)
+
+
+### Features
+
+* adopt agent-first Install SOP v1 contract ([4664de8](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/4664de8d8e45a903ea5e50cbe0f0fe7891fac4a6))
+* adopt agent-first Install SOP v1 contract ([4f25318](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/4f2531865e5206e834b893de72a717b86ea66729))
+
+
+### Bug Fixes
+
+* isolate read-only diagnostics from fpt execution ([4e31741](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/4e31741b307a461535e57f3a9990505d023b978f))
+* report effective permission ceiling from access policy ([7f5a319](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/7f5a31903d733277d572811fd81e4fb8e3132107))
+
+
+### Documentation
+
+* clarify sequential batch behavior ([839cc4e](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/839cc4ee8b60fe7d8fb7acae8d8b4a646d038022))
+* refresh the generated DCC Buddy host matrix pointer ([b656fcc](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/b656fcc2966bffd34592a80d1b5c40ca80534213))
+* refresh the generated DCC Buddy host matrix pointer ([d5dd45d](https://github.com/dcc-mcp/dcc-mcp-fpt/commit/d5dd45d1e1c2157ac86181a808630209aeada72f))
+
 ## [0.1.12](https://github.com/dcc-mcp/dcc-mcp-fpt/compare/v0.1.11...v0.1.12) (2026-12-12)
 
 
